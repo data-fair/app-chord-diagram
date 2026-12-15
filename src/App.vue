@@ -2,14 +2,18 @@
   <v-app>
     <v-main>
       <chord-diagram
-        v-if="!error"
+        v-if="!cannotRender"
         class="chord-app"
       />
-      <v-empty-state
-        v-else
-        :headline="errorText"
-        :title="t('incompleteConfig')"
-        :icon="mdiChartDonut"
+      <df-application-error
+        v-else-if="errorText"
+        kind="incompleteConfig"
+        :detail="errorText"
+      />
+      <df-application-error
+        v-else-if="missingField"
+        kind="fieldNotFound"
+        :field="missingField.label || missingField.key"
       />
     </v-main>
     <df-ui-notif />
@@ -19,12 +23,13 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { mdiChartDonut } from '@mdi/js'
+import DfApplicationError from '@data-fair/lib-vuetify/application-error.vue'
 import DfUiNotif from '@data-fair/lib-vuetify/ui-notif.vue'
 import { useConfig } from '@/composables/config'
 
 const { t, te } = useI18n()
-const { error } = useConfig()
+const { error, missingField } = useConfig()
+const cannotRender = computed(() => !!error.value || !!missingField.value)
 
 const errorText = computed(() => {
   if (!error.value) return undefined
@@ -34,8 +39,8 @@ const errorText = computed(() => {
 const ChordDiagram = defineAsyncComponent(() => import('@/components/ChordDiagram.vue'))
 
 // immediate capture even on an invalid config: the service waits for triggerCapture
-watch(error, async (message) => {
-  if (message) {
+watch(cannotRender, async (value) => {
+  if (value) {
     await nextTick()
     window.triggerCapture?.()
   }
@@ -44,13 +49,11 @@ watch(error, async (message) => {
 
 <i18n lang="yaml">
 fr:
-  incompleteConfig: Configuration incomplète
   noConfig: Il n'y a pas de configuration définie
   noDataset: Veuillez sélectionner une source de données
   noSourceField: Veuillez sélectionner la colonne source
   noTargetField: Veuillez sélectionner la colonne cible
 en:
-  incompleteConfig: Incomplete configuration
   noConfig: No configuration defined
   noDataset: Please select a data source
   noSourceField: Please select the source column

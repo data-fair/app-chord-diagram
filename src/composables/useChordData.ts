@@ -1,4 +1,3 @@
-import type { Filter } from '@data-fair/lib-utils/filters/index.js'
 import type { ChordMatrix } from '@/utils/matrix'
 import type { ValuesAggResponse } from '@/utils/matrix'
 import { computed, watch } from 'vue'
@@ -11,21 +10,13 @@ import { useConfig } from './config'
 import { buildChordMatrix } from '@/utils/matrix'
 
 export function useChordData () {
-  const { config, dataset, datasetUrl, finalizedAt } = useConfig()
+  const { config, dataset, datasetUrl, finalizedAt, staticFilters } = useConfig()
   const { sendUiNotif } = useUiNotif()
 
   const conceptFilters = useConceptFilters(reactiveSearchParams, dataset.value?.id)
 
   const sourceKey = computed(() => config.value.sourceField?.key)
   const targetKey = computed(() => config.value.targetField?.key)
-
-  function staticFilterParams (): Record<string, string> {
-    const sf = (config.value.staticFilters ?? []).map((f: Record<string, unknown>) => ({
-      ...f,
-      field: typeof f.field === 'string' ? { key: f.field } : f.field
-    })) as Filter[]
-    return sf.length ? filters2params(sf) : {}
-  }
 
   // null url as long as the config is incomplete: useFetch stays inactive
   const url = computed(() =>
@@ -38,16 +29,18 @@ export function useChordData () {
     // two levels of buckets (source then target), capped at the number of nodes
     agg_size: `${config.value.maxNodes ?? 20};${config.value.maxNodes ?? 20}`,
     finalizedAt: finalizedAt.value,
-    ...staticFilterParams(),
+    ...filters2params(staticFilters.value),
     ...conceptFilters
   }))
 
   const { data, loading, error } = useFetch<ValuesAggResponse>(url, { query, notifError: false })
 
+  const datasetNotFound = computed(() => error.value?.status === 404)
+
   // fleet convention (see app-charts): the details of a failure go to a global
   // notification, the visualization area only shows that there is nothing to draw
   watch(error, (e) => {
-    if (e) sendUiNotif({ type: 'error', msg: getErrorMsg(e) })
+    if (e && !datasetNotFound.value) sendUiNotif({ type: 'error', msg: getErrorMsg(e) })
   })
 
   const chordMatrix = computed<ChordMatrix>(() =>
@@ -56,5 +49,5 @@ export function useChordData () {
       nodeSort: config.value.nodeSort
     }))
 
-  return { chordMatrix, loading, dataError: error }
+  return { chordMatrix, loading, dataError: error, datasetNotFound }
 }

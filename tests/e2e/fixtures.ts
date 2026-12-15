@@ -118,6 +118,8 @@ export async function setupMocks (page: Page, options: SetupOptions): Promise<vo
       body: JSON.stringify(options.aggs ?? TEST_AGGS)
     })
   })
+  // the application reports what keeps it from rendering (POST {href}/error), in every mode
+  await page.route(`${options.application.href}/error`, (route) => route.fulfill({ status: 204 }))
   // index.html contient `<script>window.APPLICATION=%APPLICATION%;</script>`.
   // In dev the placeholder is not substituted: this inline script throws a
   // SyntaxError that the parser ignores, and the app still starts provided
@@ -129,4 +131,15 @@ export async function setupMocks (page: Page, options: SetupOptions): Promise<vo
       configurable: true, enumerable: true, writable: false, value: app
     })
   }, options.application)
+}
+
+/** Messages the application reported to data-fair (POST {href}/error) since the page loaded. */
+export function collectReports (page: Page, application: MockApplication): string[] {
+  const reports: string[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url() === `${application.href}/error`) {
+      reports.push((request.postDataJSON() as { message: string }).message)
+    }
+  })
+  return reports
 }

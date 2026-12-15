@@ -1,7 +1,11 @@
 <template>
   <div class="chord-wrapper">
+    <df-application-error
+      v-if="datasetNotFound"
+      kind="datasetNotFound"
+    />
     <v-empty-state
-      v-if="dataError"
+      v-else-if="dataError"
       :title="t('dataUnavailable')"
       :text="t('dataUnavailableDesc')"
       :icon="mdiChartDonut"
@@ -111,6 +115,7 @@ import { useI18n } from 'vue-i18n'
 import { useTheme } from 'vuetify'
 import { useWindowSize } from '@vueuse/core'
 import { mdiChartDonut } from '@mdi/js'
+import DfApplicationError from '@data-fair/lib-vuetify/application-error.vue'
 import { useConfig } from '@/composables/config'
 import { useChordData } from '@/composables/useChordData'
 import getColors from '@/utils/colors'
@@ -118,7 +123,7 @@ import { buildChordGeometry } from '@/utils/chord'
 
 const { t, n } = useI18n()
 const { config } = useConfig()
-const { chordMatrix, loading, dataError } = useChordData()
+const { chordMatrix, loading, dataError, datasetNotFound } = useChordData()
 
 // colors of the current theme: follow the mode (light/dark) and the site
 const theme = useTheme()

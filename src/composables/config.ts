@@ -1,6 +1,10 @@
 import type { Application, Dataset, Field, AnyConfig } from '@/types'
+import type { Filter } from '@data-fair/lib-utils/filters/index.js'
 import type { App, Ref } from 'vue'
 import { inject, computed, ref } from 'vue'
+import { filters2params } from '@data-fair/lib-utils/filters/index.js'
+
+interface ConfigField { key: string, label?: string }
 
 export interface ConfigState {
   application: Application
@@ -12,6 +16,8 @@ export interface ConfigState {
   datasetUrl: Ref<string | undefined>
   finalizedAt: Ref<string | undefined>
   error: Ref<string | null>
+  staticFilters: Ref<Filter[]>
+  missingField: Ref<ConfigField | undefined>
 }
 
 export function createConfig () {
@@ -40,6 +46,20 @@ export function createConfig () {
     if (!c.sourceField?.key) return 'noSourceField'
     if (!c.targetField?.key) return 'noTargetField'
     return null
+  })
+
+  const staticFilters = computed(() => (config.value.staticFilters ?? []).map((f: Record<string, unknown>) => ({
+    ...f,
+    field: typeof f.field === 'string' ? { key: f.field } : f.field
+  })) as Filter[])
+
+  // data-fair refreshes the schema when it serves the application and refuses the whole
+  // request for one unknown column, a filtered one included
+  const missingField = computed<ConfigField | undefined>(() => {
+    if (error.value || !dataset.value?.schema) return undefined
+    const filters = staticFilters.value.filter(f => f.field?.key && Object.keys(filters2params([f])).length)
+    const used = [config.value.sourceField, config.value.targetField, ...filters.map(f => f.field)] as ConfigField[]
+    return used.find(f => !f.key.startsWith('_') && !fields.value[f.key])
   })
 
   function setConfig (newConfig: AnyConfig) {
@@ -84,7 +104,9 @@ export function createConfig () {
         fields,
         datasetUrl,
         finalizedAt,
-        error
+        error,
+        staticFilters,
+        missingField
       })
 
       let allowedOrigin: string | null = null
